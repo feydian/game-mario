@@ -1,0 +1,2158 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Super Mario Bros 3D - Fire Flower & Stage Berenang</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Press Start 2P', monospace;
+            background: radial-gradient(circle at top, #1e293b 0%, #090d16 100%);
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        #canvasWrap {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 3px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+            cursor: crosshair;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .retro-btn {
+            background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+            border: 3px solid #fff;
+            box-shadow: 0 4px 0 #7f1d1d;
+            transition: transform 0.06s, box-shadow 0.06s;
+        }
+        .retro-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #7f1d1d;
+        }
+        .fire-btn {
+            background: linear-gradient(180deg, #f97316 0%, #c2410c 100%);
+            border: 3px solid #fef08a;
+            box-shadow: 0 4px 0 #7c2d12;
+        }
+        .fire-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #7c2d12;
+        }
+        .dpad-btn {
+            background: rgba(255, 255, 255, 0.18);
+            border: 2px solid rgba(255, 255, 255, 0.45);
+            backdrop-filter: blur(6px);
+        }
+        .dpad-btn:active {
+            background: rgba(255, 255, 255, 0.4);
+            transform: scale(0.95);
+        }
+        .hud-pill {
+            background: rgba(9, 13, 22, 0.65);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .stage-select-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            transition: all 0.15s;
+        }
+        .stage-select-btn:hover, .stage-select-btn.active {
+            background: rgba(250, 204, 21, 0.25);
+            border-color: #facc15;
+            color: #fef08a;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen text-white p-2 sm:p-3">
+
+    <!-- Bar Atas: Judul, Petunjuk & Pengaturan -->
+    <div class="w-full max-w-5xl flex flex-wrap justify-between items-center mb-2 px-1 gap-2 text-[9px] sm:text-[10px]">
+        <div class="flex items-center gap-2">
+            <span class="inline-block w-3 h-3 rounded-full bg-red-500 animate-pulse"></span>
+            <span class="text-yellow-400 tracking-wider">SUPER MARIO 3D</span>
+        </div>
+        <div class="hidden lg:flex gap-3 text-slate-300">
+            <span>[A/D] Gerak</span>
+            <span>[SPASI] Lompat/Renang</span>
+            <span>[S/▼] Pipa</span>
+            <span class="text-orange-300">[KLIK KIRI] Tembak Api</span>
+            <span class="text-sky-300">[KLIK KANAN+GESER] Kamera 3D</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <button id="camResetBtn" class="px-2.5 py-1.5 bg-slate-800 border border-slate-600 rounded-md hover:bg-slate-700 cursor-pointer" title="Ganti / Reset Sudut Kamera 3D">
+                🎥 KAMERA
+            </button>
+            <button id="soundToggle" class="px-2.5 py-1.5 bg-slate-800 border border-slate-600 rounded-md hover:bg-slate-700 cursor-pointer">
+                🔊 ON
+            </button>
+        </div>
+    </div>
+
+    <!-- Container Utama Viewport 3D -->
+    <div class="relative w-full max-w-5xl aspect-[16/9]">
+        <div id="canvasWrap"></div>
+
+        <!-- HUD In-Game -->
+        <div id="hudLayer" class="pointer-events-none absolute top-2 left-2 right-2 flex flex-wrap justify-between items-start gap-2 z-10 text-[9px] sm:text-xs">
+            <div class="hud-pill px-3 py-2 rounded-lg flex gap-4 sm:gap-6">
+                <div>
+                    <div class="text-slate-400 text-[8px] mb-1">MARIO</div>
+                    <div id="hudScore" class="text-white">000000</div>
+                </div>
+                <div>
+                    <div class="text-slate-400 text-[8px] mb-1">KOIN</div>
+                    <div id="hudCoins" class="text-yellow-400">● x00</div>
+                </div>
+                <div>
+                    <div class="text-slate-400 text-[8px] mb-1">MODE</div>
+                    <div id="hudPower" class="text-sky-300">KECIL</div>
+                </div>
+            </div>
+
+            <div class="hud-pill px-3 py-2 rounded-lg flex gap-4 sm:gap-6">
+                <div>
+                    <div class="text-slate-400 text-[8px] mb-1">WORLD</div>
+                    <div id="hudWorld" class="text-emerald-300">1-1</div>
+                </div>
+                <div>
+                    <div class="text-slate-400 text-[8px] mb-1">TIME</div>
+                    <div id="hudTime" class="text-white">400</div>
+                </div>
+                <div>
+                    <div class="text-slate-400 text-[8px] mb-1">NYAWA</div>
+                    <div id="hudLives" class="text-rose-400">♥ x3</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toast / Notifikasi Floating HTML -->
+        <div id="toastLayer" class="pointer-events-none absolute inset-0 overflow-hidden z-10"></div>
+
+        <!-- Overlay Menu / Stage Clear / Game Over -->
+        <div id="overlayScreen" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm rounded-xl flex flex-col items-center justify-center p-4 sm:p-6 text-center z-20">
+            <h1 id="overlayTitle" class="text-lg sm:text-3xl md:text-4xl text-yellow-400 mb-3 leading-relaxed drop-shadow-[0_4px_0_rgba(220,38,38,1)]">
+                SUPER MARIO BROS 3D
+            </h1>
+            <p id="overlaySubtitle" class="text-[10px] sm:text-xs text-slate-200 max-w-xl mb-5 leading-loose">
+                Ambil <span class="text-red-400">Jamur Super</span> lalu dapatkan <span class="text-orange-400">Bunga Matahari (Api)</span> untuk menembak bola api dengan <span class="text-yellow-300">KLIK KIRI</span>! Jelajahi Pipa Bonus dan taklukkan <span class="text-sky-300">Stage Berenang</span>!
+            </p>
+
+            <div id="stageStats" class="hidden mb-4 text-xs text-emerald-400 bg-slate-900/90 border border-emerald-500/40 px-4 py-2.5 rounded-lg"></div>
+
+            <!-- Pemilih Stage Awal -->
+            <div id="stagePicker" class="flex flex-wrap justify-center gap-2 mb-5 text-[9px] sm:text-[10px]">
+                <button data-stage="1" class="stage-select-btn active px-3 py-2 rounded-lg cursor-pointer">STAGE 1: KLASIK</button>
+                <button data-stage="2" class="stage-select-btn px-3 py-2 rounded-lg cursor-pointer">STAGE 2: BERENANG 🌊</button>
+                <button data-stage="3" class="stage-select-btn px-3 py-2 rounded-lg cursor-pointer">STAGE 3: SENJA 🏰</button>
+            </div>
+
+            <button id="startBtn" class="retro-btn px-6 py-3.5 rounded-xl text-xs sm:text-sm text-white font-bold cursor-pointer tracking-wider">
+                MULAI PETUALANGAN
+            </button>
+        </div>
+    </div>
+
+    <!-- Kontrol Sentuh (Mobile & Tablet) -->
+    <div class="w-full max-w-5xl flex justify-between items-center mt-3 px-1 lg:hidden select-none">
+        <div class="grid grid-cols-3 gap-1.5 w-36 h-24">
+            <div></div>
+            <button id="btnUp" class="dpad-btn rounded-lg flex items-center justify-center text-base">▲</button>
+            <div></div>
+            <button id="btnLeft" class="dpad-btn rounded-lg flex items-center justify-center text-base">◀</button>
+            <button id="btnDown" class="dpad-btn rounded-lg flex items-center justify-center text-base text-yellow-300">▼</button>
+            <button id="btnRight" class="dpad-btn rounded-lg flex items-center justify-center text-base">▶</button>
+        </div>
+
+        <div class="flex gap-3 items-center">
+            <button id="btnFire" class="fire-btn w-16 h-16 rounded-full flex items-center justify-center text-[9px] font-bold shadow-lg text-yellow-100">
+                🔥 API
+            </button>
+            <button id="btnJump" class="retro-btn w-20 h-20 rounded-full flex items-center justify-center text-[10px] font-bold shadow-lg">
+                LOMPAT
+            </button>
+        </div>
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. SOUND ENGINE (Web Audio API - Sintesis Retro 8-Bit Tanpa File Eksternal)
+ * ============================================================================
+ */
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.enabled = true;
+    }
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+    }
+    tone(freq, type, duration, delay = 0, slideTo = null, vol = 0.11) {
+        if (!this.enabled) return;
+        this.init();
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        const now = this.ctx.currentTime + delay;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+    }
+    jump() { this.tone(240, 'square', 0.16, 0, 620, 0.09); }
+    swim() { this.tone(180, 'sine', 0.14, 0, 390, 0.13); }
+    fireball() { this.tone(680, 'sawtooth', 0.11, 0, 190, 0.11); }
+    coin() {
+        this.tone(987.77, 'square', 0.07, 0, null, 0.09);
+        this.tone(1318.51, 'square', 0.22, 0.07, null, 0.09);
+    }
+    stomp() { this.tone(190, 'sawtooth', 0.11, 0, 65, 0.14); }
+    bump() { this.tone(125, 'triangle', 0.09, 0, 65, 0.14); }
+    pipe() {
+        for (let i = 0; i < 3; i++) this.tone(420 - i * 85, 'square', 0.09, i * 0.11, 130, 0.11);
+    }
+    powerup() {
+        [330, 392, 523, 659, 784, 1046].forEach((n, i) => this.tone(n, 'square', 0.07, i * 0.06, null, 0.09));
+    }
+    flagpole() {
+        [261, 329, 392, 523, 659, 784, 1046].forEach((n, i) => this.tone(n, 'triangle', 0.1, i * 0.08, null, 0.12));
+    }
+    stageClear() {
+        [
+            {f: 392, d: 0.11, t: 0}, {f: 523, d: 0.11, t: 0.12}, {f: 659, d: 0.11, t: 0.24},
+            {f: 784, d: 0.24, t: 0.36}, {f: 659, d: 0.14, t: 0.62}, {f: 784, d: 0.42, t: 0.78}
+        ].forEach(m => this.tone(m.f, 'square', m.d, m.t, null, 0.11));
+    }
+    die() {
+        [493, 698, 698, 698, 659, 587, 523].forEach((n, i) => this.tone(n, 'square', 0.11, i * 0.1, null, 0.11));
+    }
+}
+const sfx = new SoundEngine();
+
+/**
+ * ============================================================================
+ * 2. GENERATOR TEKSTUR PROSEDURAL & PABRIK ASET 3D (THREE.JS)
+ * ============================================================================
+ */
+function createProceduralTexture(type) {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const g = c.getContext('2d');
+
+    if (type === 'brick') {
+        g.fillStyle = '#b43c0c';
+        g.fillRect(0, 0, 64, 64);
+        g.strokeStyle = '#3b1002';
+        g.lineWidth = 4;
+        g.strokeRect(0, 0, 64, 64);
+        g.beginPath();
+        g.moveTo(0, 32); g.lineTo(64, 32);
+        g.moveTo(32, 0); g.lineTo(32, 32);
+        g.moveTo(16, 32); g.lineTo(16, 64);
+        g.moveTo(48, 32); g.lineTo(48, 64);
+        g.stroke();
+    } else if (type === 'underground_brick') {
+        g.fillStyle = '#1e40af';
+        g.fillRect(0, 0, 64, 64);
+        g.strokeStyle = '#0f172a';
+        g.lineWidth = 4;
+        g.strokeRect(0, 0, 64, 64);
+        g.beginPath();
+        g.moveTo(0, 32); g.lineTo(64, 32);
+        g.moveTo(32, 0); g.lineTo(32, 32);
+        g.moveTo(16, 32); g.lineTo(16, 64);
+        g.stroke();
+    } else if (type === 'question') {
+        g.fillStyle = '#f59e0b';
+        g.fillRect(0, 0, 64, 64);
+        g.strokeStyle = '#78350f';
+        g.lineWidth = 5;
+        g.strokeRect(2, 2, 60, 60);
+        g.fillStyle = '#fef08a';
+        g.font = 'bold 42px monospace';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('?', 32, 36);
+    } else if (type === 'used') {
+        g.fillStyle = '#78716c';
+        g.fillRect(0, 0, 64, 64);
+        g.strokeStyle = '#292524';
+        g.lineWidth = 5;
+        g.strokeRect(2, 2, 60, 60);
+    } else if (type === 'ground') {
+        g.fillStyle = '#c2410c';
+        g.fillRect(0, 0, 64, 64);
+        g.fillStyle = '#22c55e';
+        g.fillRect(0, 0, 64, 14);
+        g.strokeStyle = '#431407';
+        g.lineWidth = 3;
+        g.strokeRect(1, 1, 62, 62);
+    } else if (type === 'water_ground') {
+        g.fillStyle = '#0e7490';
+        g.fillRect(0, 0, 64, 64);
+        g.fillStyle = '#2dd4bf';
+        g.fillRect(0, 0, 64, 12);
+        g.strokeStyle = '#164e63';
+        g.lineWidth = 3;
+        g.strokeRect(1, 1, 62, 62);
+    } else if (type === 'hard') {
+        g.fillStyle = '#94a3b8';
+        g.fillRect(0, 0, 64, 64);
+        g.fillStyle = '#cbd5e1';
+        g.fillRect(6, 6, 52, 8);
+        g.strokeStyle = '#334155';
+        g.lineWidth = 4;
+        g.strokeRect(2, 2, 60, 60);
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.magFilter = THREE.NearestFilter;
+    return tex;
+}
+
+const MATERIALS = {
+    brick: new THREE.MeshStandardMaterial({ map: createProceduralTexture('brick'), roughness: 0.75 }),
+    underground_brick: new THREE.MeshStandardMaterial({ map: createProceduralTexture('underground_brick'), roughness: 0.7 }),
+    question: new THREE.MeshStandardMaterial({ map: createProceduralTexture('question'), roughness: 0.35, metalness: 0.15 }),
+    used: new THREE.MeshStandardMaterial({ map: createProceduralTexture('used'), roughness: 0.8 }),
+    ground: new THREE.MeshStandardMaterial({ map: createProceduralTexture('ground'), roughness: 0.85 }),
+    water_ground: new THREE.MeshStandardMaterial({ map: createProceduralTexture('water_ground'), roughness: 0.6 }),
+    hard: new THREE.MeshStandardMaterial({ map: createProceduralTexture('hard'), roughness: 0.5, metalness: 0.2 }),
+    pipe: new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.28, metalness: 0.15 }),
+    pipeDark: new THREE.MeshStandardMaterial({ color: 0x052e16 }),
+    gold: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.2, metalness: 0.65, emissive: 0x422006 }),
+    fire: new THREE.MeshStandardMaterial({ color: 0xff6b00, emissive: 0xff3b00, emissiveIntensity: 0.9, roughness: 0.2 }),
+};
+
+const GEOS = {
+    box1: new THREE.BoxGeometry(1, 1, 1),
+    coin: new THREE.CylinderGeometry(0.32, 0.32, 0.12, 14),
+    fireball: new THREE.SphereGeometry(0.24, 12, 12),
+    particle: new THREE.BoxGeometry(0.22, 0.22, 0.22),
+    bubble: new THREE.SphereGeometry(0.14, 10, 10)
+};
+
+// Membuat Model 3D Mario (Mendukung 3 Mode: Kecil, Super, Fire Mario)
+function createMario3D() {
+    const group = new THREE.Group();
+
+    const matRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+    const matBlue = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.55 });
+    const matSkin = new THREE.MeshStandardMaterial({ color: 0xfed7aa, roughness: 0.6 });
+    const matBrown = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 });
+    const matBlack = new THREE.MeshStandardMaterial({ color: 0x111827 });
+    const matGold = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.5 });
+
+    // Badan / Baju & Overalls
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.42, 0.42), matBlue);
+    torso.position.set(0, 0.45, 0);
+    torso.castShadow = true;
+    group.add(torso);
+
+    const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.16, 0.44), matRed);
+    shirt.position.set(0, 0.58, 0);
+    group.add(shirt);
+
+    // Kancing Emas
+    const btnL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.06), matGold);
+    btnL.position.set(0.28, 0.48, 0.12);
+    const btnR = btnL.clone();
+    btnR.position.z = -0.12;
+    group.add(btnL, btnR);
+
+    // Kepala
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.4, 0.44), matSkin);
+    head.position.set(0, 0.86, 0);
+    head.castShadow = true;
+    group.add(head);
+
+    // Hidung & Kumis
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.14), matSkin);
+    nose.position.set(0.26, 0.84, 0);
+    group.add(nose);
+
+    const mustache = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.28), matBrown);
+    mustache.position.set(0.24, 0.75, 0);
+    group.add(mustache);
+
+    // Mata
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.07), matBlack);
+    eyeL.position.set(0.22, 0.91, 0.11);
+    const eyeR = eyeL.clone();
+    eyeR.position.z = -0.11;
+    group.add(eyeL, eyeR);
+
+    // Topi Mario
+    const hat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.48), matRed);
+    hat.position.set(-0.02, 1.1, 0);
+    hat.castShadow = true;
+    group.add(hat);
+
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.46), matRed);
+    visor.position.set(0.22, 1.04, 0);
+    group.add(visor);
+
+    // Lengan Kiri & Kanan
+    const armGeo = new THREE.BoxGeometry(0.18, 0.34, 0.16);
+    const armL = new THREE.Mesh(armGeo, matRed);
+    armL.position.set(0, 0.48, 0.3);
+    const armR = new THREE.Mesh(armGeo, matRed);
+    armR.position.set(0, 0.48, -0.3);
+    group.add(armL, armR);
+
+    // Kaki Kiri & Kanan
+    const legGeo = new THREE.BoxGeometry(0.24, 0.28, 0.18);
+    const legL = new THREE.Mesh(legGeo, matBrown);
+    legL.position.set(0, 0.14, 0.13);
+    const legR = new THREE.Mesh(legGeo, matBrown);
+    legR.position.set(0, 0.14, -0.13);
+    group.add(legL, legR);
+
+    group.userData = { torso, shirt, hat, visor, armL, armR, legL, legR, matRed, matBlue };
+    return group;
+}
+
+// Membuat Model 3D Jamur Super
+function createMushroom3D() {
+    const g = new THREE.Group();
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.38, 12), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+    stem.position.y = 0.2;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3 }));
+    cap.position.y = 0.35;
+    cap.castShadow = true;
+    g.add(stem, cap);
+
+    // Bintik putih jamur
+    const spotMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+    [[0, 0.72, 0], [0.28, 0.52, 0.15], [-0.28, 0.52, -0.15], [0, 0.52, 0.3]].forEach(([x, y, z]) => {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), spotMat);
+        s.position.set(x, y, z);
+        g.add(s);
+    });
+    return g;
+}
+
+// Membuat Model 3D Bunga Matahari / Fire Flower
+function createFireFlower3D() {
+    const g = new THREE.Group();
+    const greenMat = new THREE.MeshStandardMaterial({ color: 0x16a34a });
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.45, 8), greenMat);
+    stem.position.y = 0.22;
+    g.add(stem);
+
+    // Daun kiri kanan
+    const leafGeo = new THREE.BoxGeometry(0.32, 0.1, 0.14);
+    const l1 = new THREE.Mesh(leafGeo, greenMat);
+    l1.position.set(-0.2, 0.2, 0);
+    l1.rotation.z = 0.4;
+    const l2 = new THREE.Mesh(leafGeo, greenMat);
+    l2.position.set(0.2, 0.2, 0);
+    l2.rotation.z = -0.4;
+    g.add(l1, l2);
+
+    // Kelopak Bunga Matahari / Api (Merah-Oranye-Kuning)
+    const headGroup = new THREE.Group();
+    headGroup.position.y = 0.62;
+    const outer = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.14, 12), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d }));
+    outer.rotation.x = Math.PI / 2;
+    const mid = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.17, 12), new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0x9a3412 }));
+    mid.rotation.x = Math.PI / 2;
+    const center = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.2, 12), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xca8a04 }));
+    center.rotation.x = Math.PI / 2;
+    headGroup.add(outer, mid, center);
+
+    // Mata lucu di tengah bunga
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+    const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.22), eyeMat);
+    e1.position.set(-0.06, 0.02, 0);
+    const e2 = e1.clone();
+    e2.position.x = 0.06;
+    headGroup.add(e1, e2);
+
+    g.add(headGroup);
+    return g;
+}
+
+// Membuat Model 3D Goomba
+function createGoomba3D() {
+    const g = new THREE.Group();
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.55, 10), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 }));
+    head.position.y = 0.58;
+    head.castShadow = true;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.26, 8), new THREE.MeshStandardMaterial({ color: 0xfde68a }));
+    body.position.y = 0.24;
+    const footMat = new THREE.MeshStandardMaterial({ color: 0x111827 });
+    const footL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.24), footMat);
+    footL.position.set(-0.16, 0.07, 0.08);
+    const footR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.24), footMat);
+    footR.position.set(0.16, 0.07, -0.08);
+
+    // Mata putih
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+    const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.08), eyeMat);
+    e1.position.set(-0.14, 0.54, 0.34);
+    const e2 = e1.clone();
+    e2.position.x = 0.14;
+
+    g.add(head, body, footL, footR, e1, e2);
+    g.userData = { footL, footR };
+    return g;
+}
+
+// Membuat Model 3D Koopa Troopa
+function createKoopa3D() {
+    const g = new THREE.Group();
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.35 }));
+    shell.scale.set(0.9, 1.05, 0.85);
+    shell.position.set(0, 0.52, 0);
+    shell.castShadow = true;
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.3), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+    head.position.set(-0.34, 0.88, 0);
+
+    const footMat = new THREE.MeshStandardMaterial({ color: 0xfacc15 });
+    const footL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.18), footMat);
+    footL.position.set(-0.12, 0.1, 0.14);
+    const footR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.18), footMat);
+    footR.position.set(0.12, 0.1, -0.14);
+
+    g.add(shell, head, footL, footR);
+    g.userData = { shell, head, footL, footR };
+    return g;
+}
+
+// Membuat Model 3D Cheep-Cheep (Ikan Merah Stage Berenang)
+function createCheepCheep3D() {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 10), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 }));
+    body.scale.set(1.15, 0.9, 0.75);
+    body.position.y = 0.42;
+
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+    belly.position.set(-0.05, 0.28, 0);
+
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.36, 4), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+    tail.rotation.z = -Math.PI / 2;
+    tail.position.set(0.48, 0.42, 0);
+
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.55), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+    fin.position.set(0, 0.44, 0);
+
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    eye.position.set(-0.26, 0.54, 0.22);
+
+    g.add(body, belly, tail, fin, eye);
+    g.userData = { tail, fin };
+    return g;
+}
+
+// Membuat Model 3D Blooper (Cumi-Cumi Putih Stage Berenang)
+function createBlooper3D() {
+    const g = new THREE.Group();
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.65, 8), whiteMat);
+    head.position.y = 0.72;
+
+    const mask = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 0.32), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    mask.position.set(0, 0.56, 0.22);
+
+    const tentacles = new THREE.Group();
+    for (let i = -1; i <= 1; i++) {
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.42, 6), whiteMat);
+        t.position.set(i * 0.2, 0.22, 0);
+        tentacles.add(t);
+    }
+    g.add(head, mask, tentacles);
+    g.userData = { tentacles };
+    return g;
+}
+
+// Membuat Pipa 3D
+function createPipe3D(w, h, hasBonus, isExit) {
+    const g = new THREE.Group();
+    const radius = w * 0.44;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, h - 0.35, 16), MATERIALS.pipe);
+    body.position.set(w / 2, (h - 0.35) / 2, 0);
+    body.castShadow = true;
+    body.receiveShadow = true;
+
+    const lip = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.14, radius * 1.14, 0.4, 16), MATERIALS.pipe);
+    lip.position.set(w / 2, h - 0.2, 0);
+    lip.castShadow = true;
+
+    const hole = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.85, radius * 0.85, 0.05, 14), MATERIALS.pipeDark);
+    hole.position.set(w / 2, h + 0.01, 0);
+
+    g.add(body, lip, hole);
+
+    // Indikator panah 3D emas berputar untuk Pipa Bonus / Keluar
+    if (hasBonus || isExit) {
+        const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.45, 4), MATERIALS.gold);
+        arrow.rotation.x = Math.PI;
+        arrow.position.set(w / 2, h + 0.8, 0);
+        g.add(arrow);
+        g.userData.arrow = arrow;
+    }
+    return g;
+}
+
+// Membuat Tiang Bendera & Menara Kastil 3D
+function createFlagpole3D(height) {
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, height, 10), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+    pole.position.y = height / 2;
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), MATERIALS.gold);
+    ball.position.y = height;
+
+    const flag = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.9, 3), new THREE.MeshStandardMaterial({ color: 0x22c55e }));
+    flag.rotation.z = Math.PI / 2;
+    flag.position.set(-0.48, height - 0.6, 0);
+
+    g.add(pole, ball, flag);
+    g.userData = { flag, height };
+    return g;
+}
+
+function createCastle3D(w, h) {
+    const g = new THREE.Group();
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.8 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x090d16 });
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.65, 2.6), wallMat);
+    base.position.set(w / 2, h * 0.325, -0.5);
+    base.castShadow = true;
+    base.receiveShadow = true;
+
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(w * 0.58, h * 0.45, 2.2), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+    tower.position.set(w / 2, h * 0.78, -0.5);
+    tower.castShadow = true;
+
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.7, 0.2), darkMat);
+    door.position.set(w / 2, 0.85, 0.75);
+
+    g.add(base, tower, door);
+
+    // Gerigi benteng
+    for (let i = 0; i < Math.floor(w); i++) {
+        const crenel = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 2.7), wallMat);
+        crenel.position.set(0.5 + i, h * 0.68, -0.5);
+        g.add(crenel);
+    }
+    return g;
+}
+
+/**
+ * ============================================================================
+ * 3. INISIALISASI SCENE THREE.JS, KAMERA 3D & PENCAHAYAAN
+ * ============================================================================
+ */
+const canvasWrap = document.getElementById('canvasWrap');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x5c94fc);
+
+const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 140);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+canvasWrap.appendChild(renderer.domElement);
+
+// Pencahayaan
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.75);
+scene.add(hemiLight);
+
+const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+dirLight.position.set(18, 28, 16);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(1024, 1024);
+dirLight.shadow.camera.near = 1;
+dirLight.shadow.camera.far = 85;
+dirLight.shadow.camera.left = -25;
+dirLight.shadow.camera.right = 25;
+dirLight.shadow.camera.top = 20;
+dirLight.shadow.camera.bottom = -10;
+scene.add(dirLight);
+scene.add(dirLight.target);
+
+// Grup Dunia agar mudah dibersihkan saat ganti stage / masuk pipa
+const worldGroup = new THREE.Group();
+scene.add(worldGroup);
+
+// Pengaturan Sudut Kamera Interaktif (Klik Kanan + Geser)
+const camOrbit = {
+    yaw: 0,       // Rotasi horizontal (-0.55 s/d 0.55 rad)
+    pitch: 0.16,  // Sudut elevasi (-0.05 s/d 0.45 rad)
+    dist: 17.5,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+    presetIdx: 0
+};
+
+function resizeRenderer() {
+    const w = canvasWrap.clientWidth || 800;
+    const h = canvasWrap.clientHeight || 450;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+}
+window.addEventListener('resize', resizeRenderer);
+
+/**
+ * ============================================================================
+ * 4. STATE GLOBAL & ALGORITMA FISIKA PRESISI
+ * ============================================================================
+ */
+let gameState = 'MENU'; // MENU, PLAYING, BONUS_ROOM, PIPE_ENTERING, PIPE_EXITING, FLAG_SLIDE, WALK_TO_CASTLE, STAGE_CLEAR, DYING, GAME_OVER, VICTORY
+let selectedStartStage = 1;
+let currentStage = 1;
+let score = 0;
+let coins = 0;
+let lives = 3;
+let timeLeft = 400;
+let timerAcc = 0;
+
+const keys = { left: false, right: false, up: false, down: false, upJustPressed: false };
+
+// Entitas Mario dengan State Machine Power-Up (0=Kecil, 1=Super, 2=Fire Flower)
+const mario = {
+    x: 2.5,
+    y: 3.0,
+    w: 0.68,
+    h: 0.92,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    powerState: 0, // 0: Small, 1: Super (Mushroom), 2: Fire (Sunflower/Fire Flower)
+    grounded: false,
+    coyoteTimer: 0,
+    jumpBuffer: 0,
+    swimCooldown: 0,
+    fireCooldown: 0,
+    invincible: 0,
+    animTime: 0,
+    pipeTarget: null,
+    pipeTimer: 0,
+    mesh: null,
+
+    initMesh() {
+        if (!this.mesh) {
+            this.mesh = createMario3D();
+            scene.add(this.mesh);
+        }
+        this.applyVisualPowerState();
+    },
+
+    reset(x = 2.5, y = 3.0) {
+        this.x = x;
+        this.y = y;
+        this.vx = 0;
+        this.vy = 0;
+        this.facing = 1;
+        this.grounded = false;
+        this.coyoteTimer = 0;
+        this.jumpBuffer = 0;
+        this.applyVisualPowerState();
+    },
+
+    applyVisualPowerState() {
+        this.h = this.powerState >= 1 ? 1.38 : 0.92;
+        if (!this.mesh) return;
+
+        // Skala tinggi Mario saat Super/Fire
+        this.mesh.scale.set(
+            this.powerState >= 1 ? 1.12 : 0.92,
+            this.powerState >= 1 ? 1.24 : 0.85,
+            this.powerState >= 1 ? 1.12 : 0.92
+        );
+
+        const { matRed, matBlue } = this.mesh.userData;
+        if (this.powerState === 2) {
+            // Kostum Fire Mario: Topi & Baju Putih, Overalls Merah Menyala!
+            matRed.color.setHex(0xffffff);
+            matBlue.color.setHex(0xea580c);
+        } else {
+            // Kostum Klasik: Topi & Baju Merah, Overalls Biru
+            matRed.color.setHex(0xdc2626);
+            matBlue.color.setHex(0x2563eb);
+        }
+        updateHUD();
+    },
+
+    collectMushroom() {
+        if (this.powerState === 0) {
+            this.powerState = 1;
+            this.applyVisualPowerState();
+            sfx.powerup();
+            showToast("SUPER MARIO!", "#4ade80");
+        } else {
+            sfx.coin();
+            showToast("+1000", "#facc15");
+        }
+        score += 1000;
+    },
+
+    collectFireFlower() {
+        this.powerState = 2;
+        this.applyVisualPowerState();
+        sfx.powerup();
+        showToast("FIRE MARIO! KLIK KIRI = TEMBAK API 🔥", "#fb923c");
+        score += 1000;
+    },
+
+    takeDamage() {
+        if (this.invincible > 0) return false;
+        if (this.powerState === 2) {
+            this.powerState = 1;
+            this.invincible = 2.0;
+            this.applyVisualPowerState();
+            sfx.pipe();
+            showToast("POWER TURUN KE SUPER", "#fde047");
+            return false;
+        } else if (this.powerState === 1) {
+            this.powerState = 0;
+            this.invincible = 2.0;
+            this.applyVisualPowerState();
+            sfx.pipe();
+            return false;
+        }
+        return true; // Mati
+    }
+};
+
+// Struktur Data Level Aktif
+let level = {
+    width: 140,
+    isUnderwater: false,
+    isBonusRoom: false,
+    blocks: [],
+    pipes: [],
+    enemies: [],
+    items: [],
+    fireballs: [],
+    particles: [],
+    bubbles: [],
+    flagpole: null,
+    castle: null,
+    savedMainData: null
+};
+
+// Helper UI HUD & Toast
+const elScore = document.getElementById('hudScore');
+const elCoins = document.getElementById('hudCoins');
+const elPower = document.getElementById('hudPower');
+const elWorld = document.getElementById('hudWorld');
+const elTime = document.getElementById('hudTime');
+const elLives = document.getElementById('hudLives');
+const toastLayer = document.getElementById('toastLayer');
+
+function updateHUD() {
+    elScore.textContent = String(score).padStart(6, '0');
+    elCoins.textContent = `● x${String(coins).padStart(2, '0')}`;
+    elLives.textContent = `♥ x${lives}`;
+    elTime.textContent = String(Math.max(0, Math.floor(timeLeft))).padStart(3, '0');
+
+    if (mario.powerState === 2) {
+        elPower.textContent = "🔥 FIRE";
+        elPower.className = "text-orange-400 font-bold";
+    } else if (mario.powerState === 1) {
+        elPower.textContent = "🍄 SUPER";
+        elPower.className = "text-emerald-400";
+    } else {
+        elPower.textContent = "KECIL";
+        elPower.className = "text-sky-300";
+    }
+
+    const stageLabel = level.isBonusRoom
+        ? `1-${currentStage} BONUS`
+        : (currentStage === 2 ? `1-2 AIR 🌊` : `1-${currentStage}`);
+    elWorld.textContent = stageLabel;
+}
+
+function showToast(text, color = '#facc15') {
+    const div = document.createElement('div');
+    div.textContent = text;
+    div.style.color = color;
+    div.className = "absolute left-1/2 top-16 -translate-x-1/2 text-[10px] sm:text-xs font-bold drop-shadow-[0_2px_2px_rgba(0,0,0,0.9)] transition-all duration-700";
+    toastLayer.appendChild(div);
+    requestAnimationFrame(() => {
+        div.style.transform = "translate(-50%, -26px)";
+        div.style.opacity = "0";
+    });
+    setTimeout(() => div.remove(), 800);
+}
+
+/**
+ * ============================================================================
+ * 5. PEMBANGUN LEVEL 3D (STAGE 1 KLASIK, STAGE 2 BERENANG, STAGE 3 SENJA, BONUS)
+ * ============================================================================
+ */
+function clearWorldMeshes() {
+    while (worldGroup.children.length > 0) {
+        worldGroup.remove(worldGroup.children[0]);
+    }
+}
+
+function addBlockToWorld(b) {
+    let mat = MATERIALS.ground;
+    if (b.type === 'brick') mat = MATERIALS.brick;
+    else if (b.type === 'underground_brick') mat = MATERIALS.underground_brick;
+    else if (b.type === 'question') mat = b.used ? MATERIALS.used : MATERIALS.question;
+    else if (b.type === 'hard') mat = MATERIALS.hard;
+    else if (b.type === 'water_ground') mat = MATERIALS.water_ground;
+
+    const mesh = new THREE.Mesh(GEOS.box1, mat);
+    mesh.position.set(b.x + 0.5, b.y + 0.5, 0);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    worldGroup.add(mesh);
+    b.mesh = mesh;
+    b.bumpOffset = 0;
+}
+
+function addPipeToWorld(p) {
+    const mesh = createPipe3D(p.w, p.h, p.hasBonus, p.isExit);
+    mesh.position.set(p.x, p.y, 0);
+    worldGroup.add(mesh);
+    p.mesh = mesh;
+}
+
+function addEnemyToWorld(e) {
+    let mesh;
+    if (e.type === 'goomba') mesh = createGoomba3D();
+    else if (e.type === 'koopa') mesh = createKoopa3D();
+    else if (e.type === 'cheep') mesh = createCheepCheep3D();
+    else if (e.type === 'blooper') mesh = createBlooper3D();
+
+    mesh.position.set(e.x + e.w / 2, e.y, 0);
+    worldGroup.add(mesh);
+    e.mesh = mesh;
+}
+
+function addItemToWorld(item) {
+    let mesh;
+    if (item.type === 'coin') {
+        mesh = new THREE.Mesh(GEOS.coin, MATERIALS.gold);
+        mesh.rotation.x = Math.PI / 2;
+        mesh.position.set(item.x + 0.35, item.y + 0.35, 0);
+    } else if (item.type === 'mushroom') {
+        mesh = createMushroom3D();
+        mesh.position.set(item.x + 0.35, item.y, 0);
+    } else if (item.type === 'flower') {
+        mesh = createFireFlower3D();
+        mesh.position.set(item.x + 0.35, item.y, 0);
+    }
+    worldGroup.add(mesh);
+    item.mesh = mesh;
+}
+
+function populateSceneFromLevelData(data) {
+    clearWorldMeshes();
+    level = data;
+    level.fireballs = [];
+    level.particles = [];
+    level.bubbles = [];
+
+    // Warna Langit & Kabut berdasarkan tema
+    if (level.isBonusRoom) {
+        scene.background = new THREE.Color(0x090d16);
+        scene.fog = new THREE.Fog(0x090d16, 18, 45);
+    } else if (level.isUnderwater) {
+        scene.background = new THREE.Color(0x0284c7);
+        scene.fog = new THREE.FogExp2(0x0369a1, 0.022);
+    } else if (currentStage === 3) {
+        scene.background = new THREE.Color(0x7c2d12);
+        scene.fog = new THREE.Fog(0x7c2d12, 24, 65);
+    } else {
+        scene.background = new THREE.Color(0x5c94fc);
+        scene.fog = new THREE.Fog(0x5c94fc, 28, 75);
+    }
+
+    // Dekorasi 3D Latar Belakang (Bukit, Awan, atau Karang Laut)
+    if (!level.isBonusRoom) {
+        for (let tx = 4; tx < level.width; tx += 12) {
+            if (level.isUnderwater) {
+                // Rumput laut & karang 3D
+                const kelpMat = new THREE.MeshStandardMaterial({ color: 0x10b981 });
+                const kelp = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 3.5 + (tx % 4), 6), kelpMat);
+                kelp.position.set(tx, 3.2, -3.5 - (tx % 3));
+                worldGroup.add(kelp);
+
+                const coral = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9), new THREE.MeshStandardMaterial({ color: tx % 24 === 4 ? 0xf43f5e : 0xa855f7 }));
+                coral.position.set(tx + 5, 2.3, -2.8);
+                worldGroup.add(coral);
+            } else {
+                // Bukit hijau & Awan 3D
+                const hillColor = currentStage === 3 ? 0x14532d : 0x16a34a;
+                const hill = new THREE.Mesh(new THREE.ConeGeometry(3.2, 4.2, 8), new THREE.MeshStandardMaterial({ color: hillColor, roughness: 0.9 }));
+                hill.position.set(tx, 3.5, -5.5);
+                worldGroup.add(hill);
+
+                const cloudMat = new THREE.MeshStandardMaterial({ color: currentStage === 3 ? 0xfdba74 : 0xffffff, roughness: 0.9 });
+                const cloud = new THREE.Group();
+                for (let c = -1; c <= 1; c++) {
+                    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.95 - Math.abs(c) * 0.2, 10, 8), cloudMat);
+                    puff.position.set(c * 0.9, c === 0 ? 0.2 : 0, 0);
+                    cloud.add(puff);
+                }
+                cloud.position.set(tx + 3, 10.5 + (tx % 3), -6);
+                worldGroup.add(cloud);
+            }
+        }
+    }
+
+    level.blocks.forEach(addBlockToWorld);
+    level.pipes.forEach(addPipeToWorld);
+    level.enemies.forEach(e => { if (!e.dead) addEnemyToWorld(e); });
+    level.items.forEach(it => { if (!it.collected) addItemToWorld(it); });
+
+    if (level.flagpole) {
+        const fpMesh = createFlagpole3D(level.flagpole.height);
+        fpMesh.position.set(level.flagpole.x, level.flagpole.bottomY, 0);
+        worldGroup.add(fpMesh);
+        level.flagpole.mesh = fpMesh;
+    }
+
+    if (level.castle) {
+        const cMesh = createCastle3D(level.castle.w, level.castle.h);
+        cMesh.position.set(level.castle.x, level.castle.y, 0);
+        worldGroup.add(cMesh);
+        level.castle.mesh = cMesh;
+    }
+
+    updateHUD();
+}
+
+// Membuat Ruang Bonus Bawah Tanah
+function createBonusRoomData(returnX, returnY) {
+    const blocks = [];
+    const items = [];
+    for (let x = 0; x < 24; x++) {
+        blocks.push({ x, y: 0, w: 1, h: 1, type: 'underground_brick' });
+        blocks.push({ x, y: 1, w: 1, h: 1, type: 'underground_brick' });
+    }
+    for (let y = 2; y < 12; y++) {
+        blocks.push({ x: 0, y, w: 1, h: 1, type: 'underground_brick' });
+        blocks.push({ x: 23, y, w: 1, h: 1, type: 'underground_brick' });
+    }
+    for (let x = 3; x < 21; x++) blocks.push({ x, y: 10, w: 1, h: 1, type: 'underground_brick' });
+    for (let x = 6; x < 17; x++) blocks.push({ x, y: 5, w: 1, h: 1, type: 'underground_brick' });
+
+    for (let x = 7; x < 16; x++) {
+        items.push({ x: x + 0.15, y: 6.2, w: 0.7, h: 0.7, type: 'coin', collected: false });
+        items.push({ x: x + 0.15, y: 7.4, w: 0.7, h: 0.7, type: 'coin', collected: false });
+    }
+
+    return {
+        width: 24,
+        isUnderwater: false,
+        isBonusRoom: true,
+        blocks,
+        pipes: [{ x: 20, y: 2, w: 2, h: 2.2, isExit: true, returnX, returnY }],
+        enemies: [],
+        items,
+        flagpole: null,
+        castle: null
+    };
+}
+
+// Membangun Data 3 Stage (Stage 1: Klasik, Stage 2: Berenang, Stage 3: Senja)
+function buildStageData(stageNum) {
+    const blocks = [];
+    const pipes = [];
+    const enemies = [];
+    const items = [];
+    const groundY = 2;
+
+    // ------------------------------------------------------------------------
+    // STAGE 1: TATA LETAK KLASIK 1-1 + POWER UP JAMUR & BUNGA API + PIPA BONUS
+    // ------------------------------------------------------------------------
+    if (stageNum === 1) {
+        const width = 132;
+        const pits = [[47, 49], [71, 73], [100, 102]];
+        for (let tx = 0; tx < width; tx++) {
+            if (!pits.some(([a, b]) => tx >= a && tx <= b)) {
+                blocks.push({ x: tx, y: 0, w: 1, h: 1, type: 'ground' });
+                blocks.push({ x: tx, y: 1, w: 1, h: 1, type: 'ground' });
+            }
+        }
+
+        // Blok Power-Up Awal (Blok pertama memberi Jamur, Blok kedua memberi Bunga Api jika sudah Super!)
+        blocks.push({ x: 11, y: groundY + 3, w: 1, h: 1, type: 'question', content: 'coin', used: false });
+        blocks.push({ x: 15, y: groundY + 3, w: 1, h: 1, type: 'brick' });
+        blocks.push({ x: 16, y: groundY + 3, w: 1, h: 1, type: 'question', content: 'powerup', used: false });
+        blocks.push({ x: 17, y: groundY + 3, w: 1, h: 1, type: 'brick' });
+        blocks.push({ x: 18, y: groundY + 3, w: 1, h: 1, type: 'question', content: 'powerup', used: false });
+        blocks.push({ x: 19, y: groundY + 3, w: 1, h: 1, type: 'brick' });
+        blocks.push({ x: 17, y: groundY + 6, w: 1, h: 1, type: 'question', content: 'coin', used: false });
+
+        enemies.push({ x: 19, y: groundY, w: 0.85, h: 0.85, vx: -2.6, vy: 0, type: 'goomba', dead: false });
+
+        // 4 Pipa Klasik (Ketinggian 2.0 - 3.0 blok, sangat nyaman dilompati)
+        pipes.push({ x: 24, y: groundY, w: 2, h: 2.0, hasBonus: false });
+        pipes.push({ x: 32, y: groundY, w: 2, h: 2.5, hasBonus: false });
+        enemies.push({ x: 36, y: groundY, w: 0.85, h: 0.85, vx: -2.6, vy: 0, type: 'goomba', dead: false });
+        pipes.push({ x: 40, y: groundY, w: 2, h: 3.0, hasBonus: false });
+
+        // Pipa ke-4: Pipa Bonus Koin Bawah Tanah!
+        pipes.push({ x: 52, y: groundY, w: 2, h: 2.8, hasBonus: true, exitX: 94, exitY: groundY + 2 });
+
+        // Area Tengah & Power-up tambahan
+        enemies.push({ x: 60, y: groundY, w: 0.85, h: 0.85, vx: -2.8, vy: 0, type: 'goomba', dead: false });
+        enemies.push({ x: 62, y: groundY, w: 0.85, h: 0.85, vx: -2.8, vy: 0, type: 'goomba', dead: false });
+
+        blocks.push({ x: 65, y: groundY + 3, w: 1, h: 1, type: 'brick' });
+        blocks.push({ x: 66, y: groundY + 3, w: 1, h: 1, type: 'question', content: 'powerup', used: false });
+        blocks.push({ x: 67, y: groundY + 3, w: 1, h: 1, type: 'brick' });
+
+        for (let bx = 76; bx <= 82; bx++) {
+            blocks.push({ x: bx, y: groundY + 5, w: 1, h: 1, type: 'brick' });
+            items.push({ x: bx + 0.15, y: groundY + 6.2, w: 0.7, h: 0.7, type: 'coin', collected: false });
+        }
+
+        enemies.push({ x: 85, y: groundY, w: 0.85, h: 1.15, vx: -2.8, vy: 0, type: 'koopa', state: 'walk', dead: false });
+        pipes.push({ x: 94, y: groundY, w: 2, h: 2.0, hasBonus: false });
+
+        enemies.push({ x: 105, y: groundY, w: 0.85, h: 0.85, vx: -3.0, vy: 0, type: 'goomba', dead: false });
+
+        // Tangga Batu Klasik Menuju Tiang Bendera & Kastil
+        const stairStart = 109;
+        for (let step = 0; step < 7; step++) {
+            for (let h = 0; h <= step; h++) {
+                blocks.push({ x: stairStart + step, y: groundY + h, w: 1, h: 1, type: 'hard' });
+            }
+        }
+        const flagX = stairStart + 11;
+        blocks.push({ x: flagX, y: groundY, w: 1, h: 1, type: 'hard' });
+
+        return {
+            width,
+            isUnderwater: false,
+            isBonusRoom: false,
+            blocks, pipes, enemies, items,
+            flagpole: { x: flagX + 0.5, bottomY: groundY + 1, height: 8.5, flagY: 7.9, triggered: false },
+            castle: { x: flagX + 4, y: groundY, w: 5, h: 5.5 }
+        };
+    }
+
+    // ------------------------------------------------------------------------
+    // STAGE 2: STAGE BERENANG (UNDERWATER WORLD 1-2)
+    // ------------------------------------------------------------------------
+    if (stageNum === 2) {
+        const width = 122;
+        const pits = [[36, 39], [72, 75]];
+        for (let tx = 0; tx < width; tx++) {
+            if (!pits.some(([a, b]) => tx >= a && tx <= b)) {
+                blocks.push({ x: tx, y: 0, w: 1, h: 1, type: 'water_ground' });
+                blocks.push({ x: tx, y: 1, w: 1, h: 1, type: 'water_ground' });
+            }
+        }
+
+        // Power-up bawah air (agar bisa menembak Cheep-Cheep & Blooper!)
+        blocks.push({ x: 10, y: groundY + 3, w: 1, h: 1, type: 'question', content: 'powerup', used: false });
+        blocks.push({ x: 13, y: groundY + 3, w: 1, h: 1, type: 'question', content: 'powerup', used: false });
+
+        // Terumbu Karang / Pilar Batu Bawah Air + Koin Melayang
+        for (let bx = 18; bx <= 23; bx++) {
+            blocks.push({ x: bx, y: groundY + 2, w: 1, h: 1, type: 'water_ground' });
+            items.push({ x: bx + 0.15, y: groundY + 4.5, w: 0.7, h: 0.7, type: 'coin', collected: false });
+        }
+
+        // Musuh Ikan Cheep-Cheep & Cumi Blooper
+        enemies.push({ x: 25, y: 6.0, baseY: 6.0, phase: 0, w: 0.9, h: 0.85, vx: -2.4, vy: 0, type: 'cheep', dead: false });
+        enemies.push({ x: 34, y: 7.5, w: 0.85, h: 1.0, vx: 0, vy: 0, aiTimer: 0, type: 'blooper', dead: false });
+        enemies.push({ x: 44, y: 5.0, baseY: 5.0, phase: 1.5, w: 0.9, h: 0.85, vx: -2.8, vy: 0, type: 'cheep', dead: false });
+
+        // Gerbang Batu Tengah Bawah Air
+        for (let y = groundY; y < groundY + 3; y++) blocks.push({ x: 48, y, w: 1, h: 1, type: 'water_ground' });
+        for (let y = groundY + 7; y < groundY + 10; y++) blocks.push({ x: 48, y, w: 1, h: 1, type: 'water_ground' });
+
+        // Koin di jalur tengah
+        for (let cx = 52; cx <= 59; cx += 2) {
+            items.push({ x: cx, y: 5.5 + Math.sin(cx) * 1.5, w: 0.7, h: 0.7, type: 'coin', collected: false });
+        }
+
+        enemies.push({ x: 58, y: 8.0, w: 0.85, h: 1.0, vx: 0, vy: 0, aiTimer: 0.5, type: 'blooper', dead: false });
+        enemies.push({ x: 66, y: 4.5, baseY: 4.5, phase: 0.7, w: 0.9, h: 0.85, vx: -3.0, vy: 0, type: 'cheep', dead: false });
+        enemies.push({ x: 78, y: 6.5, baseY: 6.5, phase: 2.1, w: 0.9, h: 0.85, vx: -2.6, vy: 0, type: 'cheep', dead: false });
+        enemies.push({ x: 86, y: 7.2, w: 0.85, h: 1.0, vx: 0, vy: 0, aiTimer: 0, type: 'blooper', dead: false });
+
+        // Pipa Bonus Bawah Air
+        pipes.push({ x: 61, y: groundY, w: 2, h: 2.5, hasBonus: true, exitX: 91, exitY: groundY + 2 });
+        pipes.push({ x: 91, y: groundY, w: 2, h: 2.0, hasBonus: false });
+
+        // Tangga & Bendera Akhir Stage Berenang
+        const stairStart = 99;
+        for (let step = 0; step < 6; step++) {
+            for (let h = 0; h <= step; h++) {
+                blocks.push({ x: stairStart + step, y: groundY + h, w: 1, h: 1, type: 'hard' });
+            }
+        }
+        const flagX = stairStart + 10;
+        blocks.push({ x: flagX, y: groundY, w: 1, h: 1, type: 'hard' });
+
+        return {
+            width,
+            isUnderwater: true,
+            isBonusRoom: false,
+            blocks, pipes, enemies, items,
+            flagpole: { x: flagX + 0.5, bottomY: groundY + 1, height: 8.5, flagY: 7.9, triggered: false },
+            castle: { x: flagX + 4, y: groundY, w: 5, h: 5.5 }
+        };
+    }
+
+    // ------------------------------------------------------------------------
+    // STAGE 3: KASTIL SENJA (TANTANGAN FINAL)
+    // ------------------------------------------------------------------------
+    const width = 136;
+    const pits = [[30, 32], [58, 60], [88, 90]];
+    for (let tx = 0; tx < width; tx++) {
+        if (!pits.some(([a, b]) => tx >= a && tx <= b)) {
+            blocks.push({ x: tx, y: 0, w: 1, h: 1, type: 'ground' });
+            blocks.push({ x: tx, y: 1, w: 1, h: 1, type: 'ground' });
+        }
+    }
+
+    blocks.push({ x: 10, y: groundY + 3, w: 1, h: 1, type: 'question', content: 'powerup', used: false });
+    blocks.push({ x: 13, y: groundY + 3, w: 1, h: 1, type: 'question', content: 'powerup', used: false });
+
+    enemies.push({ x: 19, y: groundY, w: 0.85, h: 1.15, vx: -3.2, vy: 0, type: 'koopa', state: 'walk', dead: false });
+    enemies.push({ x: 24, y: groundY, w: 0.85, h: 0.85, vx: -3.2, vy: 0, type: 'goomba', dead: false });
+
+    pipes.push({ x: 26, y: groundY, w: 2, h: 2.8, hasBonus: true, exitX: 83, exitY: groundY + 2 });
+
+    for (let bx = 36; bx <= 44; bx++) {
+        blocks.push({ x: bx, y: groundY + 3, w: 1, h: 1, type: 'brick' });
+        if (bx % 2 === 0) items.push({ x: bx + 0.15, y: groundY + 4.3, w: 0.7, h: 0.7, type: 'coin', collected: false });
+    }
+    enemies.push({ x: 42, y: groundY + 4, w: 0.85, h: 0.85, vx: -2.8, vy: 0, type: 'goomba', dead: false });
+
+    pipes.push({ x: 50, y: groundY, w: 2, h: 2.8, hasBonus: false });
+
+    enemies.push({ x: 66, y: groundY, w: 0.85, h: 0.85, vx: -3.4, vy: 0, type: 'goomba', dead: false });
+    enemies.push({ x: 70, y: groundY, w: 0.85, h: 1.15, vx: -3.4, vy: 0, type: 'koopa', state: 'walk', dead: false });
+    enemies.push({ x: 75, y: groundY, w: 0.85, h: 0.85, vx: -3.4, vy: 0, type: 'goomba', dead: false });
+
+    pipes.push({ x: 83, y: groundY, w: 2, h: 2.0, hasBonus: false });
+
+    enemies.push({ x: 96, y: groundY, w: 0.85, h: 1.15, vx: -3.6, vy: 0, type: 'koopa', state: 'walk', dead: false });
+    enemies.push({ x: 100, y: groundY, w: 0.85, h: 0.85, vx: -3.6, vy: 0, type: 'goomba', dead: false });
+
+    const stairStart = 110;
+    for (let step = 0; step < 8; step++) {
+        for (let h = 0; h <= step; h++) {
+            blocks.push({ x: stairStart + step, y: groundY + h, w: 1, h: 1, type: 'hard' });
+        }
+    }
+    const flagX = stairStart + 12;
+    blocks.push({ x: flagX, y: groundY, w: 1, h: 1, type: 'hard' });
+
+    return {
+        width,
+        isUnderwater: false,
+        isBonusRoom: false,
+        blocks, pipes, enemies, items,
+        flagpole: { x: flagX + 0.5, bottomY: groundY + 1, height: 8.5, flagY: 7.9, triggered: false },
+        castle: { x: flagX + 4, y: groundY, w: 6, h: 6.2 }
+    };
+}
+
+/**
+ * ============================================================================
+ * 6. MEKANIK BOLA API (FIREBALL), PARTIKEL & TABRAKAN AABB
+ * ============================================================================
+ */
+function aabb(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function getSolids() {
+    return [...level.blocks, ...level.pipes];
+}
+
+function spawnParticles(x, y, colorHex, count = 6) {
+    const mat = new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.4 });
+    for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(GEOS.particle, mat);
+        mesh.position.set(x, y, (Math.random() - 0.5) * 0.4);
+        worldGroup.add(mesh);
+        level.particles.push({
+            mesh,
+            vx: (Math.random() - 0.5) * 8,
+            vy: 3 + Math.random() * 6,
+            vz: (Math.random() - 0.5) * 4,
+            life: 0.65
+        });
+    }
+}
+
+// Menembakkan Bola Api (Hanya saat Mode Fire Mario - Klik Kiri)
+function shootFireball() {
+    if (gameState !== 'PLAYING' && gameState !== 'BONUS_ROOM') return;
+    if (mario.powerState !== 2 || mario.fireCooldown > 0) return;
+    if (level.fireballs.length >= 3) return; // Maksimal 3 bola api aktif bersamaan
+
+    mario.fireCooldown = 0.22;
+    sfx.fireball();
+
+    const mesh = new THREE.Mesh(GEOS.fireball, MATERIALS.fire);
+    const startX = mario.x + (mario.facing === 1 ? mario.w + 0.1 : -0.35);
+    const startY = mario.y + mario.h * 0.62;
+    mesh.position.set(startX, startY, 0);
+    worldGroup.add(mesh);
+
+    level.fireballs.push({
+        x: startX,
+        y: startY,
+        w: 0.42,
+        h: 0.42,
+        vx: mario.facing * 13.5,
+        vy: -2.0,
+        life: 2.2,
+        mesh
+    });
+}
+
+// Interaksi menyundul balok dari bawah
+function hitBlockFromBelow(block) {
+    block.bumpOffset = 0.28;
+
+    if (block.type === 'question' && !block.used) {
+        block.used = true;
+        if (block.mesh) block.mesh.material = MATERIALS.used;
+
+        if (block.content === 'coin') {
+            coins++;
+            score += 200;
+            sfx.coin();
+            spawnParticles(block.x + 0.5, block.y + 1.2, 0xfacc15, 5);
+            updateHUD();
+        } else if (block.content === 'powerup') {
+            sfx.powerup();
+            // ATURAN KLASIK MARIO: Jika masih KECIL -> muncul JAMUR; Jika sudah BESAR/FIRE -> muncul BUNGA MATAHARI (FIRE FLOWER)!
+            const spawnType = mario.powerState === 0 ? 'mushroom' : 'flower';
+            const newItem = {
+                x: block.x + 0.15,
+                y: block.y + 1.05,
+                w: 0.72,
+                h: 0.75,
+                vx: spawnType === 'mushroom' ? 3.2 : 0, // Bunga diam di atas balok, Jamur berjalan!
+                vy: 0,
+                type: spawnType,
+                collected: false
+            };
+            level.items.push(newItem);
+            addItemToWorld(newItem);
+            showToast(spawnType === 'mushroom' ? "🍄 JAMUR SUPER!" : "🌻 BUNGA API!", "#fb923c");
+        }
+    } else if (block.type === 'brick') {
+        if (mario.powerState >= 1) {
+            sfx.bump();
+            spawnParticles(block.x + 0.5, block.y + 0.5, 0xb43c0c, 8);
+            if (block.mesh) worldGroup.remove(block.mesh);
+            level.blocks = level.blocks.filter(b => b !== block);
+            score += 50;
+            updateHUD();
+        } else {
+            sfx.bump();
+        }
+    } else {
+        sfx.bump();
+    }
+}
+
+/**
+ * ============================================================================
+ * 7. ALUR STAGE, KEMATIAN & KEMENANGAN
+ * ============================================================================
+ */
+const overlayScreen = document.getElementById('overlayScreen');
+const overlayTitle = document.getElementById('overlayTitle');
+const overlaySubtitle = document.getElementById('overlaySubtitle');
+const stageStats = document.getElementById('stageStats');
+const stagePicker = document.getElementById('stagePicker');
+const startBtn = document.getElementById('startBtn');
+
+function loadStage(stageNum) {
+    currentStage = stageNum;
+    timeLeft = 400;
+    timerAcc = 0;
+    mario.initMesh();
+    populateSceneFromLevelData(buildStageData(stageNum));
+    mario.reset(2.5, level.isUnderwater ? 6.0 : 3.2);
+    gameState = 'PLAYING';
+    overlayScreen.classList.add('hidden');
+    showToast(stageNum === 2 ? "🌊 STAGE 2: BERENANG!" : `STAGE 1-${stageNum} MULAI!`, "#38bdf8");
+}
+
+function startNewGame() {
+    sfx.init();
+    score = 0;
+    coins = 0;
+    lives = 3;
+    mario.powerState = 0;
+    loadStage(selectedStartStage);
+}
+
+function killMario() {
+    if (gameState === 'DYING' || gameState === 'GAME_OVER') return;
+    gameState = 'DYING';
+    sfx.die();
+    mario.vy = 12;
+    mario.vx = 0;
+    lives--;
+    updateHUD();
+
+    setTimeout(() => {
+        if (lives > 0) {
+            mario.powerState = 0;
+            loadStage(currentStage);
+        } else {
+            gameState = 'GAME_OVER';
+            overlayTitle.textContent = "GAME OVER";
+            overlaySubtitle.textContent = "Ayo coba lagi! Gunakan Jamur Super dan Bunga Api untuk menaklukkan musuh.";
+            stageStats.classList.remove('hidden');
+            stageStats.textContent = `SKOR AKHIR: ${score}  |  KOIN: ${coins}`;
+            stagePicker.classList.remove('hidden');
+            startBtn.textContent = "MAIN LAGI";
+            overlayScreen.classList.remove('hidden');
+        }
+    }, 1700);
+}
+
+/**
+ * ============================================================================
+ * 8. UPDATE LOOP FISIKA FIXED-TIMESTEP (DT)
+ * ============================================================================
+ */
+let camX = 6;
+let camY = 6;
+
+function updatePhysics(dt) {
+    // Update partikel 3D
+    for (let i = level.particles.length - 1; i >= 0; i--) {
+        const p = level.particles[i];
+        p.vy -= 22 * dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.rotation.x += 8 * dt;
+        p.mesh.rotation.y += 6 * dt;
+        p.life -= dt;
+        if (p.life <= 0) {
+            worldGroup.remove(p.mesh);
+            level.particles.splice(i, 1);
+        }
+    }
+
+    // Gelembung udara di Stage Berenang
+    if (level.isUnderwater && Math.random() < 0.08) {
+        const bMesh = new THREE.Mesh(GEOS.bubble, new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.6 }));
+        bMesh.position.set(mario.x + (Math.random() - 0.5) * 14, 1.5, (Math.random() - 0.5) * 3);
+        worldGroup.add(bMesh);
+        level.bubbles.push({ mesh: bMesh, vy: 2.2 + Math.random() * 1.5, life: 4.5 });
+    }
+    for (let i = level.bubbles.length - 1; i >= 0; i--) {
+        const b = level.bubbles[i];
+        b.mesh.position.y += b.vy * dt;
+        b.mesh.position.x += Math.sin(performance.now() * 0.005 + i) * 0.4 * dt;
+        b.life -= dt;
+        if (b.life <= 0 || b.mesh.position.y > 13.5) {
+            worldGroup.remove(b.mesh);
+            level.bubbles.splice(i, 1);
+        }
+    }
+
+    // Animasi balok tersundul & panah pipa
+    level.blocks.forEach(b => {
+        if (b.bumpOffset > 0) {
+            b.bumpOffset = Math.max(0, b.bumpOffset - 2.4 * dt);
+            if (b.mesh) b.mesh.position.y = b.y + 0.5 + b.bumpOffset;
+        }
+    });
+    level.pipes.forEach(p => {
+        if (p.mesh && p.mesh.userData.arrow) {
+            p.mesh.userData.arrow.rotation.y += 3.2 * dt;
+            p.mesh.userData.arrow.position.y = p.h + 0.8 + Math.sin(performance.now() * 0.006) * 0.16;
+        }
+    });
+
+    if (mario.invincible > 0) mario.invincible = Math.max(0, mario.invincible - dt);
+    if (mario.fireCooldown > 0) mario.fireCooldown = Math.max(0, mario.fireCooldown - dt);
+    if (mario.swimCooldown > 0) mario.swimCooldown = Math.max(0, mario.swimCooldown - dt);
+
+    // ------------------------------------------------------------------------
+    // STATE KHUSUS: MATI, PIPA, BENDERA, KASTIL
+    // ------------------------------------------------------------------------
+    if (gameState === 'DYING') {
+        mario.vy -= 26 * dt;
+        mario.y += mario.vy * dt;
+        syncMarioMesh(dt);
+        return;
+    }
+
+    if (gameState === 'PIPE_ENTERING') {
+        mario.y -= 2.2 * dt;
+        mario.pipeTimer -= dt;
+        syncMarioMesh(dt);
+        if (mario.pipeTimer <= 0) {
+            if (mario.pipeTarget.hasBonus) {
+                const mainSnapshot = level;
+                const bonusData = createBonusRoomData(mario.pipeTarget.exitX, mario.pipeTarget.exitY);
+                bonusData.savedMainData = mainSnapshot;
+                populateSceneFromLevelData(bonusData);
+                mario.reset(2.5, 8.2);
+                gameState = 'BONUS_ROOM';
+                showToast("💰 RUANG BONUS KOIN!", "#facc15");
+            } else if (mario.pipeTarget.isExit) {
+                const rx = mario.pipeTarget.returnX;
+                const ry = mario.pipeTarget.returnY;
+                const mainWorld = level.savedMainData;
+                populateSceneFromLevelData(mainWorld);
+                mario.x = rx + 0.65;
+                mario.y = ry - 0.8;
+                mario.vx = 0;
+                mario.vy = 0;
+                mario.pipeTimer = 0.55;
+                gameState = 'PIPE_EXITING';
+                sfx.pipe();
+            }
+        }
+        return;
+    }
+
+    if (gameState === 'PIPE_EXITING') {
+        mario.y += 2.2 * dt;
+        mario.pipeTimer -= dt;
+        syncMarioMesh(dt);
+        if (mario.pipeTimer <= 0) gameState = 'PLAYING';
+        return;
+    }
+
+    if (gameState === 'FLAG_SLIDE') {
+        const f = level.flagpole;
+        if (mario.y > f.bottomY) mario.y = Math.max(f.bottomY, mario.y - 6.5 * dt);
+        if (f.flagY > 0.6) {
+            f.flagY = Math.max(0.6, f.flagY - 6.5 * dt);
+            f.mesh.userData.flag.position.y = f.flagY;
+        }
+        syncMarioMesh(dt);
+        if (mario.y <= f.bottomY + 0.05 && f.flagY <= 0.65) {
+            gameState = 'WALK_TO_CASTLE';
+            mario.facing = 1;
+        }
+        return;
+    }
+
+    if (gameState === 'WALK_TO_CASTLE') {
+        const doorX = level.castle.x + level.castle.w / 2 - mario.w / 2;
+        if (mario.x < doorX) {
+            mario.x += 4.2 * dt;
+            mario.animTime += dt * 12;
+            syncMarioMesh(dt);
+        } else {
+            gameState = 'STAGE_CLEAR';
+            mario.mesh.visible = false;
+            sfx.stageClear();
+            const bonus = Math.floor(timeLeft) * 10;
+            score += bonus;
+            updateHUD();
+            showToast(`🏰 STAGE CLEAR! BONUS WAKTU +${bonus}`, "#4ade80");
+
+            spawnParticles(level.castle.x + 1.5, level.castle.y + 7, 0xef4444, 14);
+            setTimeout(() => spawnParticles(level.castle.x + 3.5, level.castle.y + 8, 0xfacc15, 14), 350);
+            setTimeout(() => spawnParticles(level.castle.x + 2.5, level.castle.y + 7.5, 0x38bdf8, 14), 700);
+
+            setTimeout(() => {
+                mario.mesh.visible = true;
+                if (currentStage < 3) {
+                    loadStage(currentStage + 1);
+                } else {
+                    gameState = 'VICTORY';
+                    overlayTitle.textContent = "SELAMAT! SEMUA STAGE TAMAT!";
+                    overlaySubtitle.textContent = "Kamu berhasil menaklukkan Stage Klasik, Stage Berenang, dan Kastil Senja 3D!";
+                    stageStats.classList.remove('hidden');
+                    stageStats.textContent = `TOTAL SKOR: ${score}  |  KOIN: ${coins}`;
+                    stagePicker.classList.remove('hidden');
+                    startBtn.textContent = "MAIN LAGI";
+                    overlayScreen.classList.remove('hidden');
+                }
+            }, 2600);
+        }
+        return;
+    }
+
+    if (gameState !== 'PLAYING' && gameState !== 'BONUS_ROOM') return;
+
+    // Timer Stage
+    timerAcc += dt;
+    if (timerAcc >= 1) {
+        timerAcc -= 1;
+        timeLeft--;
+        updateHUD();
+        if (timeLeft <= 0) {
+            killMario();
+            return;
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    // FISIKA PERGERAKAN MARIO (DARAT VS BERENANG)
+    // ------------------------------------------------------------------------
+    const maxSpeed = level.isUnderwater ? 5.6 : 8.2;
+    const accel = level.isUnderwater ? 22 : 42;
+    const friction = level.isUnderwater ? 10 : 34;
+
+    if (keys.left) {
+        mario.vx = Math.max(-maxSpeed, mario.vx - accel * dt);
+        mario.facing = -1;
+    } else if (keys.right) {
+        mario.vx = Math.min(maxSpeed, mario.vx + accel * dt);
+        mario.facing = 1;
+    } else {
+        if (Math.abs(mario.vx) < friction * dt) mario.vx = 0;
+        else mario.vx -= Math.sign(mario.vx) * friction * dt;
+    }
+
+    if (level.isUnderwater) {
+        // Algoritma Fisika Berenang
+        if ((keys.upJustPressed || (keys.up && mario.swimCooldown <= 0)) && mario.swimCooldown <= 0) {
+            mario.vy = 6.8;
+            mario.swimCooldown = 0.22;
+            sfx.swim();
+        }
+        mario.vy = Math.max(-4.8, mario.vy - 10.5 * dt);
+        if (mario.y > 12.2) { mario.y = 12.2; mario.vy = Math.min(0, mario.vy); }
+    } else {
+        // Algoritma Lompat Darat (Coyote Time + Jump Buffer + Variable Height)
+        if (mario.grounded) mario.coyoteTimer = 0.11;
+        else mario.coyoteTimer = Math.max(0, mario.coyoteTimer - dt);
+
+        if (keys.upJustPressed) mario.jumpBuffer = 0.12;
+        else mario.jumpBuffer = Math.max(0, mario.jumpBuffer - dt);
+
+        if (mario.jumpBuffer > 0 && mario.coyoteTimer > 0) {
+            mario.vy = 16.8; // Tinggi lompatan ~4.15 blok -> melewati pipa 3 blok dengan sangat mulus
+            mario.grounded = false;
+            mario.coyoteTimer = 0;
+            mario.jumpBuffer = 0;
+            sfx.jump();
+        }
+
+        // Potong kecepatan naik jika tombol lompat dilepas lebih cepat
+        if (!keys.up && mario.vy > 6.5) {
+            mario.vy *= 0.86;
+        }
+
+        mario.vy = Math.max(-22, mario.vy - 34 * dt);
+    }
+    keys.upJustPressed = false;
+
+    const solids = getSolids();
+
+    // Resolusi Tabrakan Sumbu X
+    mario.x += mario.vx * dt;
+    mario.x = Math.max(0.2, Math.min(level.width - mario.w - 0.2, mario.x));
+    for (const s of solids) {
+        if (aabb(mario, s)) {
+            if (mario.vx > 0) mario.x = s.x - mario.w;
+            else if (mario.vx < 0) mario.x = s.x + s.w;
+            mario.vx = 0;
+        }
+    }
+
+    // Resolusi Tabrakan Sumbu Y
+    mario.y += mario.vy * dt;
+    mario.grounded = false;
+    for (const s of solids) {
+        if (aabb(mario, s)) {
+            if (mario.vy < 0) {
+                mario.y = s.y + s.h;
+                mario.vy = 0;
+                mario.grounded = true;
+            } else if (mario.vy > 0) {
+                mario.y = s.y - mario.h;
+                mario.vy = 0;
+                hitBlockFromBelow(s);
+            }
+        }
+    }
+
+    if (mario.y < -2.5) {
+        killMario();
+        return;
+    }
+
+    // Cek Masuk Pipa (Tekan S / Panah Bawah saat di atas Pipa Bonus/Keluar)
+    if (keys.down && mario.grounded) {
+        for (const p of level.pipes) {
+            const onTop = Math.abs(mario.y - (p.y + p.h)) < 0.12 &&
+                          mario.x + mario.w > p.x + 0.25 &&
+                          mario.x < p.x + p.w - 0.25;
+            if (onTop && (p.hasBonus || p.isExit)) {
+                sfx.pipe();
+                mario.pipeTarget = p;
+                mario.pipeTimer = 0.55;
+                mario.vx = 0;
+                gameState = 'PIPE_ENTERING';
+                return;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    // UPDATE BOLA API (MEMANTUL & MENGHANCURKAN MUSUH)
+    // ------------------------------------------------------------------------
+    for (let i = level.fireballs.length - 1; i >= 0; i--) {
+        const fb = level.fireballs[i];
+        fb.life -= dt;
+        fb.vy = Math.max(-16, fb.vy - 34 * dt);
+
+        let hitWall = false;
+        fb.x += fb.vx * dt;
+        for (const s of solids) {
+            if (aabb(fb, s)) { hitWall = true; break; }
+        }
+
+        if (!hitWall) {
+            fb.y += fb.vy * dt;
+            for (const s of solids) {
+                if (aabb(fb, s)) {
+                    if (fb.vy < 0) {
+                        fb.y = s.y + s.h;
+                        fb.vy = 8.6; // Bola api memantul!
+                    } else {
+                        hitWall = true;
+                    }
+                    break;
+                }
+            }
+        }
+
+        // Tabrakan Bola Api dengan Musuh
+        let hitEnemy = false;
+        for (const e of level.enemies) {
+            if (!e.dead && aabb(fb, e)) {
+                e.dead = true;
+                if (e.mesh) worldGroup.remove(e.mesh);
+                spawnParticles(e.x + 0.4, e.y + 0.5, 0xff6b00, 10);
+                sfx.stomp();
+                score += 200;
+                updateHUD();
+                hitEnemy = true;
+                break;
+            }
+        }
+
+        fb.mesh.position.set(fb.x + 0.2, fb.y + 0.2, 0);
+        fb.mesh.rotation.z -= 12 * dt;
+
+        if (hitWall || hitEnemy || fb.life <= 0 || fb.y < -2) {
+            if (hitWall) spawnParticles(fb.x, fb.y, 0xf97316, 5);
+            worldGroup.remove(fb.mesh);
+            level.fireballs.splice(i, 1);
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    // UPDATE ITEM (KOIN, JAMUR SUPER, BUNGA API)
+    // ------------------------------------------------------------------------
+    for (const item of level.items) {
+        if (item.collected) continue;
+
+        if (item.type === 'coin' && item.mesh) {
+            item.mesh.rotation.z += 3.5 * dt;
+        } else if (item.type === 'flower' && item.mesh) {
+            item.mesh.rotation.y += 2.2 * dt;
+        } else if (item.type === 'mushroom') {
+            item.vy = Math.max(-18, item.vy - 30 * dt);
+            item.x += item.vx * dt;
+            for (const s of solids) {
+                if (aabb(item, s)) {
+                    if (item.vx > 0) item.x = s.x - item.w;
+                    else item.x = s.x + s.w;
+                    item.vx *= -1;
+                }
+            }
+            item.y += item.vy * dt;
+            for (const s of solids) {
+                if (aabb(item, s)) {
+                    if (item.vy < 0) { item.y = s.y + s.h; item.vy = 0; }
+                }
+            }
+            if (item.mesh) item.mesh.position.set(item.x + 0.35, item.y, 0);
+        }
+
+        if (aabb(mario, item)) {
+            item.collected = true;
+            if (item.mesh) worldGroup.remove(item.mesh);
+
+            if (item.type === 'coin') {
+                coins++;
+                score += 100;
+                sfx.coin();
+                updateHUD();
+            } else if (item.type === 'mushroom') {
+                mario.collectMushroom();
+            } else if (item.type === 'flower') {
+                mario.collectFireFlower();
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    // UPDATE MUSUH (GOOMBA, KOOPA, CHEEP-CHEEP, BLOOPER)
+    // ------------------------------------------------------------------------
+    for (const e of level.enemies) {
+        if (e.dead) continue;
+        if (Math.abs(e.x - mario.x) > 22) continue; // Aktifkan saat dekat
+
+        if (e.type === 'cheep') {
+            // Algoritma renang sinusoidal Ikan Cheep-Cheep
+            e.phase += 3.2 * dt;
+            e.x += e.vx * dt;
+            e.y = e.baseY + Math.sin(e.phase) * 0.9;
+            if (e.mesh) {
+                e.mesh.position.set(e.x + 0.45, e.y, 0);
+                e.mesh.userData.tail.rotation.y = Math.sin(e.phase * 3) * 0.45;
+            }
+        } else if (e.type === 'blooper') {
+            // Algoritma Cumi Blooper: meluncur cepat ke arah Mario, lalu mengapung turun
+            e.aiTimer -= dt;
+            if (e.aiTimer <= 0 && e.y < mario.y + 1.5) {
+                e.vx = Math.sign(mario.x - e.x) * 3.4;
+                e.vy = 5.2;
+                e.aiTimer = 1.35;
+            } else {
+                e.vx *= 0.96;
+                e.vy = Math.max(-2.0, e.vy - 6.5 * dt);
+            }
+            e.x += e.vx * dt;
+            e.y = Math.max(2.3, Math.min(11.5, e.y + e.vy * dt));
+            if (e.mesh) {
+                e.mesh.position.set(e.x + 0.42, e.y, 0);
+                e.mesh.userData.tentacles.scale.y = e.vy > 0 ? 1.35 : 0.85;
+            }
+        } else {
+            // Musuh Darat (Goomba & Koopa)
+            e.vy = Math.max(-18, e.vy - 32 * dt);
+            e.x += e.vx * dt;
+            for (const s of solids) {
+                if (aabb(e, s)) {
+                    if (e.vx > 0) e.x = s.x - e.w;
+                    else e.x = s.x + s.w;
+                    e.vx *= -1;
+                }
+            }
+            e.y += e.vy * dt;
+            for (const s of solids) {
+                if (aabb(e, s)) {
+                    if (e.vy < 0) { e.y = s.y + s.h; e.vy = 0; }
+                }
+            }
+
+            // Cangkang Koopa meluncur menabrak musuh lain
+            if (e.type === 'koopa' && e.state === 'shell_moving') {
+                for (const other of level.enemies) {
+                    if (other !== e && !other.dead && aabb(e, other)) {
+                        other.dead = true;
+                        if (other.mesh) worldGroup.remove(other.mesh);
+                        spawnParticles(other.x + 0.4, other.y + 0.4, 0x4ade80, 6);
+                        score += 200;
+                        sfx.stomp();
+                        updateHUD();
+                    }
+                }
+            }
+
+            if (e.mesh) {
+                e.mesh.position.set(e.x + e.w / 2, e.y, 0);
+                e.mesh.rotation.y = e.vx < 0 ? 0 : Math.PI;
+                if (e.mesh.userData.footL) {
+                    const swing = Math.sin(performance.now() * 0.015) * 0.14;
+                    e.mesh.userData.footL.position.x = -0.14 + swing;
+                    e.mesh.userData.footR.position.x = 0.14 - swing;
+                }
+            }
+        }
+
+        // Tabrakan Mario dengan Musuh
+        if (aabb(mario, e)) {
+            const isStomp = !level.isUnderwater && mario.vy < -1.0 && (mario.y - mario.vy * dt) >= e.y + e.h * 0.55;
+
+            if (isStomp && (e.type === 'goomba' || e.type === 'koopa')) {
+                mario.vy = 11.5;
+                sfx.stomp();
+                if (e.type === 'goomba') {
+                    e.dead = true;
+                    if (e.mesh) worldGroup.remove(e.mesh);
+                    spawnParticles(e.x + 0.4, e.y + 0.3, 0x92400e, 7);
+                    score += 100;
+                } else if (e.type === 'koopa') {
+                    if (e.state === 'walk') {
+                        e.state = 'shell';
+                        e.vx = 0;
+                        e.h = 0.75;
+                        if (e.mesh) e.mesh.userData.head.visible = false;
+                        score += 100;
+                    } else if (e.state === 'shell') {
+                        e.state = 'shell_moving';
+                        e.vx = mario.x < e.x ? 10.5 : -10.5;
+                        score += 200;
+                    } else {
+                        e.state = 'shell';
+                        e.vx = 0;
+                    }
+                }
+                updateHUD();
+            } else if (e.type === 'koopa' && e.state === 'shell') {
+                e.state = 'shell_moving';
+                e.vx = mario.x < e.x ? 10.5 : -10.5;
+                sfx.stomp();
+            } else {
+                if (mario.takeDamage()) {
+                    killMario();
+                    return;
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    // CEK TIANG BENDERA AKHIR STAGE
+    // ------------------------------------------------------------------------
+    if (level.flagpole && !level.flagpole.triggered) {
+        const f = level.flagpole;
+        const flagBox = { x: f.x - 0.35, y: f.bottomY, w: 0.7, h: f.height };
+        if (aabb(mario, flagBox)) {
+            f.triggered = true;
+            mario.vx = 0;
+            mario.vy = 0;
+            mario.x = f.x - mario.w + 0.1;
+            sfx.flagpole();
+
+            const ratio = Math.max(0.1, Math.min(1, (mario.y - f.bottomY) / f.height));
+            const pts = Math.round(ratio * 20) * 100;
+            score += pts;
+            updateHUD();
+            showToast(`🚩 BENDERA +${pts}`, "#facc15");
+            gameState = 'FLAG_SLIDE';
+        }
+    }
+
+    // Update Animasi Mesh Mario & Kamera 3D
+    if (Math.abs(mario.vx) > 0.3 || level.isUnderwater) mario.animTime += dt * (level.isUnderwater ? 7 : 14);
+    else mario.animTime = 0;
+
+    syncMarioMesh(dt);
+}
+
+function syncMarioMesh() {
+    if (!mario.mesh) return;
+    mario.mesh.position.set(mario.x + mario.w / 2, mario.y, 0);
+    mario.mesh.rotation.y = mario.facing === 1 ? 0 : Math.PI;
+
+    // Efek kedip kebal sementara
+    mario.mesh.visible = mario.invincible <= 0 || Math.floor(mario.invincible * 16) % 2 === 0;
+
+    // Animasi ayunan tangan & kaki 3D
+    const { armL, armR, legL, legR } = mario.mesh.userData;
+    const swing = Math.sin(mario.animTime) * 0.65;
+    if (!mario.grounded && !level.isUnderwater) {
+        armL.rotation.z = 1.2;
+        armR.rotation.z = -0.5;
+        legL.rotation.z = 0.5;
+        legR.rotation.z = -0.4;
+    } else {
+        armL.rotation.z = swing;
+        armR.rotation.z = -swing;
+        legL.rotation.z = -swing;
+        legR.rotation.z = swing;
+    }
+}
+
+function updateCamera(dt) {
+    const targetX = level.isBonusRoom
+        ? 11.8
+        : Math.max(7.5, Math.min(level.width - 10, mario.x + mario.facing * 2.2));
+    const targetY = Math.max(5.2, Math.min(9.5, mario.y + 2.2));
+
+    camX += (targetX - camX) * Math.min(1, 6.5 * dt);
+    camY += (targetY - camY) * Math.min(1, 4.5 * dt);
+
+    const offsetX = Math.sin(camOrbit.yaw) * camOrbit.dist;
+    const offsetZ = Math.cos(camOrbit.yaw) * Math.cos(camOrbit.pitch) * camOrbit.dist;
+    const offsetY = Math.sin(camOrbit.pitch) * camOrbit.dist;
+
+    camera.position.set(camX + offsetX, camY + offsetY, offsetZ);
+    camera.lookAt(camX, camY - 0.4, 0);
+
+    // Cahaya bayangan mengikuti Mario
+    dirLight.position.set(camX + 12, 24, 14);
+    dirLight.target.position.set(camX, 2, 0);
+}
+
+/**
+ * ============================================================================
+ * 9. LOOP UTAMA (FIXED-TIMESTEP ACCUMULATOR 60Hz)
+ * ============================================================================
+ */
+let lastTime = 0;
+let accumulator = 0;
+const FIXED_DT = 1 / 60;
+
+function animate(timestamp) {
+    requestAnimationFrame(animate);
+    if (!lastTime) lastTime = timestamp;
+    const frameDt = Math.min(0.05, (timestamp - lastTime) / 1000);
+    lastTime = timestamp;
+
+    accumulator += frameDt;
+    while (accumulator >= FIXED_DT) {
+        updatePhysics(FIXED_DT);
+        accumulator -= FIXED_DT;
+    }
+
+    updateCamera(frameDt);
+    renderer.render(scene, camera);
+}
+
+/**
+ * ============================================================================
+ * 10. INPUT KEYBOARD, MOUSE (KLIK KIRI TEMBAK, KLIK KANAN KAMERA) & SENTUH
+ * ============================================================================
+ */
+window.addEventListener('keydown', (e) => {
+    if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = true;
+    if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = true;
+    if (['ArrowUp', 'KeyW', 'Space'].includes(e.code)) {
+        e.preventDefault();
+        if (!keys.up) keys.upJustPressed = true;
+        keys.up = true;
+    }
+    if (['ArrowDown', 'KeyS'].includes(e.code)) {
+        e.preventDefault();
+        keys.down = true;
+    }
+    if (e.code === 'KeyF' || e.code === 'ShiftLeft') {
+        shootFireball();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = false;
+    if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = false;
+    if (['ArrowUp', 'KeyW', 'Space'].includes(e.code)) keys.up = false;
+    if (['ArrowDown', 'KeyS'].includes(e.code)) keys.down = false;
+});
+
+// Klik Kiri pada Canvas = Tembak Bola Api | Klik Kanan + Geser = Putar Sudut Kamera 3D
+canvasWrap.addEventListener('contextmenu', (e) => e.preventDefault());
+canvasWrap.addEventListener('mousedown', (e) => {
+    if (e.button === 0) {
+        shootFireball();
+    } else if (e.button === 2) {
+        camOrbit.dragging = true;
+        camOrbit.lastX = e.clientX;
+        camOrbit.lastY = e.clientY;
+    }
+});
+window.addEventListener('mousemove', (e) => {
+    if (!camOrbit.dragging) return;
+    const dx = e.clientX - camOrbit.lastX;
+    const dy = e.clientY - camOrbit.lastY;
+    camOrbit.lastX = e.clientX;
+    camOrbit.lastY = e.clientY;
+    camOrbit.yaw = Math.max(-0.65, Math.min(0.65, camOrbit.yaw - dx * 0.006));
+    camOrbit.pitch = Math.max(-0.02, Math.min(0.48, camOrbit.pitch + dy * 0.005));
+});
+window.addEventListener('mouseup', () => { camOrbit.dragging = false; });
+
+// Tombol Preset Sudut Kamera 3D
+document.getElementById('camResetBtn').addEventListener('click', () => {
+    const presets = [
+        { yaw: 0, pitch: 0.16, dist: 17.5, name: "KAMERA: KLASIK 3D" },
+        { yaw: -0.32, pitch: 0.24, dist: 18.5, name: "KAMERA: DINAMIS KANAN" },
+        { yaw: 0.32, pitch: 0.24, dist: 18.5, name: "KAMERA: DINAMIS KIRI" },
+        { yaw: 0, pitch: 0.38, dist: 20, name: "KAMERA: ATAS" }
+    ];
+    camOrbit.presetIdx = (camOrbit.presetIdx + 1) % presets.length;
+    const p = presets[camOrbit.presetIdx];
+    camOrbit.yaw = p.yaw;
+    camOrbit.pitch = p.pitch;
+    camOrbit.dist = p.dist;
+    showToast(p.name, "#38bdf8");
+});
+
+document.getElementById('soundToggle').addEventListener('click', (e) => {
+    sfx.enabled = !sfx.enabled;
+    e.target.textContent = sfx.enabled ? "🔊 ON" : "🔇 OFF";
+});
+
+// Pemilih Stage di Menu
+document.querySelectorAll('.stage-select-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.stage-select-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedStartStage = Number(btn.dataset.stage);
+    });
+});
+
+startBtn.addEventListener('click', startNewGame);
+
+// Kontrol Sentuh Mobile
+function bindTouch(id, onDown, onUp) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const down = (e) => { e.preventDefault(); onDown(); };
+    const up = (e) => { e.preventDefault(); if (onUp) onUp(); };
+    el.addEventListener('touchstart', down, { passive: false });
+    el.addEventListener('touchend', up, { passive: false });
+    el.addEventListener('mousedown', down);
+    el.addEventListener('mouseup', up);
+    el.addEventListener('mouseleave', up);
+}
+
+bindTouch('btnLeft', () => keys.left = true, () => keys.left = false);
+bindTouch('btnRight', () => keys.right = true, () => keys.right = false);
+bindTouch('btnDown', () => keys.down = true, () => keys.down = false);
+bindTouch('btnUp', () => { keys.up = true; keys.upJustPressed = true; }, () => keys.up = false);
+bindTouch('btnJump', () => { keys.up = true; keys.upJustPressed = true; }, () => keys.up = false);
+bindTouch('btnFire', () => shootFireball());
+
+// Jalankan Inisialisasi & Loop setelah Window Selesai Dimuat
+window.onload = () => {
+    resizeRenderer();
+    mario.initMesh();
+    populateSceneFromLevelData(buildStageData(1));
+    mario.reset(2.5, 3.2);
+    syncMarioMesh();
+    requestAnimationFrame(animate);
+};
+</script>
+</body>
+</html>
